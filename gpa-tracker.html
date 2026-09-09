@@ -32,8 +32,8 @@
     overflow: hidden;
     border: 1px solid rgba(180, 180, 230, 0.3);
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.8);
-    min-width: 260px;
-    max-width: 340px;
+    min-width: 280px;
+    max-width: 360px;
     width: 100%;
   }
 
@@ -149,8 +149,25 @@
     align-items: center;
   }
 
+  .column-labels {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 4px 4px 4px;
+    font-family: 'Jost', sans-serif;
+    font-size: 8.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #a0a0c0;
+  }
+
+  .column-labels .col-name { flex: 1; }
+  .column-labels .col-credit { width: 44px; text-align: center; }
+  .column-labels .col-grade { width: 52px; text-align: center; }
+  .column-labels .col-spacer { width: 16px; }
+
   .class-list {
-    max-height: 140px;
+    max-height: 150px;
     overflow-y: auto;
     padding-right: 14px;
     margin-bottom: 8px;
@@ -181,7 +198,7 @@
   .class-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     margin-bottom: 8px;
     animation: fadeIn 0.25s ease-in-out;
   }
@@ -201,23 +218,46 @@
     color: #6a5a8a;
     outline: none;
     flex: 1;
+    min-width: 0;
   }
 
   .class-input::placeholder {
     color: #c0c0d8;
   }
 
+  .credit-input {
+    font-family: 'Jost', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 6px 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(180, 180, 230, 0.3);
+    background: rgba(255, 255, 255, 0.5);
+    color: #6a5a8a;
+    outline: none;
+    width: 44px;
+    text-align: center;
+    -moz-appearance: textfield;
+  }
+
+  .credit-input::-webkit-outer-spin-button,
+  .credit-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
   .class-select {
     font-family: 'Lora', serif;
     font-size: 11px;
     font-weight: 600;
-    padding: 5px 8px;
+    padding: 5px 4px;
     border-radius: 12px;
     border: 1px solid rgba(180, 180, 230, 0.3);
     background: rgba(255, 255, 255, 0.6);
     color: #7a5c8a;
     outline: none;
     cursor: pointer;
+    width: 52px;
   }
 
   .delete-btn {
@@ -226,9 +266,10 @@
     cursor: pointer;
     font-size: 11px;
     color: rgba(196, 160, 200, 0.7);
-    padding: 0 4px;
+    padding: 0 2px;
     font-family: 'Jost', sans-serif;
     transition: color 0.15s;
+    flex-shrink: 0;
   }
 
   .delete-btn:hover {
@@ -251,6 +292,30 @@
 
   .add-btn:hover {
     background: rgba(122, 92, 138, 0.1);
+  }
+
+  .credit-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .credit-toggle-label {
+    font-family: 'Jost', sans-serif;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    color: #7a5c8a;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .credit-checkbox {
+    width: 13px;
+    height: 13px;
+    accent-color: #8b7aa8;
+    cursor: pointer;
   }
 
   .reset-btn {
@@ -304,9 +369,21 @@
 
   <div class="divider"></div>
 
+  <div class="credit-toggle-row">
+    <input type="checkbox" class="credit-checkbox" id="credit-toggle" onchange="toggleCreditMode()">
+    <label class="credit-toggle-label" for="credit-toggle">Use credits / coefficients</label>
+  </div>
+
   <div class="section-label">
     <span>▸ Classes & Grades</span>
     <button class="add-btn" onclick="addClassRow()">+ Add Class</button>
+  </div>
+
+  <div class="column-labels" id="column-labels">
+    <span class="col-name">Class</span>
+    <span class="col-credit" id="credit-col-label" style="display:none;">Credit</span>
+    <span class="col-grade">Grade</span>
+    <span class="col-spacer"></span>
   </div>
 
   <div class="class-list" id="class-container"></div>
@@ -332,22 +409,47 @@
   ];
 
   let classes = [];
+  let creditModeOn = false;
 
   function init() {
     const saved = localStorage.getItem('gpa_classes');
+    const savedMode = localStorage.getItem('gpa_credit_mode');
+
     if (saved) {
-      classes = JSON.parse(saved);
+      classes = JSON.parse(saved).map(c => ({
+        id: c.id,
+        name: c.name,
+        grade: c.grade,
+        credit: (c.credit === undefined || c.credit === null || c.credit === '') ? 1 : c.credit
+      }));
     } else {
       classes = [
-        { id: 1, name: 'Class 1', grade: 'A' },
-        { id: 2, name: 'Class 2', grade: 'B+' }
+        { id: 1, name: 'Class 1', grade: 'A', credit: 1 },
+        { id: 2, name: 'Class 2', grade: 'B+', credit: 1 }
       ];
     }
+
+    creditModeOn = savedMode === 'true';
+    document.getElementById('credit-toggle').checked = creditModeOn;
+    applyCreditModeUI();
+
     renderClasses();
   }
 
   function save() {
     localStorage.setItem('gpa_classes', JSON.stringify(classes));
+    localStorage.setItem('gpa_credit_mode', creditModeOn ? 'true' : 'false');
+  }
+
+  function toggleCreditMode() {
+    creditModeOn = document.getElementById('credit-toggle').checked;
+    applyCreditModeUI();
+    renderClasses();
+    save();
+  }
+
+  function applyCreditModeUI() {
+    document.getElementById('credit-col-label').style.display = creditModeOn ? 'block' : 'none';
   }
 
   function renderClasses() {
@@ -359,6 +461,7 @@
       row.className = 'class-row';
       row.innerHTML = `
         <input type="text" class="class-input" value="${c.name}" placeholder="Class name..." onchange="updateName(${c.id}, this.value)">
+        ${creditModeOn ? `<input type="number" class="credit-input" value="${c.credit}" min="0" step="0.5" title="Credit / coefficient" onchange="updateCredit(${c.id}, this.value)">` : ''}
         <select class="class-select" onchange="updateGrade(${c.id}, this.value)">
           ${Object.keys(gradeScale).map(g => `<option value="${g}" ${c.grade === g ? 'selected' : ''}>${g}</option>`).join('')}
         </select>
@@ -375,11 +478,12 @@
     classes.push({
       id: newId,
       name: `Class ${newId}`,
-      grade: 'A'
+      grade: 'A',
+      credit: 1
     });
     renderClasses();
     save();
-    
+
     const container = document.getElementById('class-container');
     container.scrollTop = container.scrollHeight;
   }
@@ -394,6 +498,15 @@
     const item = classes.find(c => c.id === id);
     if (item) item.name = val;
     save();
+  }
+
+  function updateCredit(id, val) {
+    const item = classes.find(c => c.id === id);
+    let num = parseFloat(val);
+    if (isNaN(num) || num < 0) num = 1;
+    if (item) item.credit = num;
+    save();
+    calculateGPA();
   }
 
   function updateGrade(id, val) {
@@ -447,12 +560,27 @@
       return;
     }
 
-    let totalPoints = 0;
-    classes.forEach(c => {
-      totalPoints += gradeScale[c.grade];
-    });
+    let finalGPA;
 
-    const finalGPA = totalPoints / classes.length;
+    if (creditModeOn) {
+      // Weighted average: sum(grade_points * credit) / sum(credit)
+      let totalWeightedPoints = 0;
+      let totalCredits = 0;
+      classes.forEach(c => {
+        const credit = (c.credit === undefined || c.credit === null || isNaN(c.credit)) ? 1 : c.credit;
+        totalWeightedPoints += gradeScale[c.grade] * credit;
+        totalCredits += credit;
+      });
+      finalGPA = totalCredits > 0 ? (totalWeightedPoints / totalCredits) : 0;
+    } else {
+      // Simple flat average, unchanged from original behavior
+      let totalPoints = 0;
+      classes.forEach(c => {
+        totalPoints += gradeScale[c.grade];
+      });
+      finalGPA = totalPoints / classes.length;
+    }
+
     gpaValEl.textContent = finalGPA.toFixed(2);
 
     const percentage = finalGPA / 4.0;
